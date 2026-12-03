@@ -1,58 +1,248 @@
-/* RaVastra starter website. Change ADMIN_PASSPHRASE before deployment. */
-const ADMIN_PASSPHRASE = 'CHANGE-THIS-BEFORE-PUBLISHING';
-// Add a Formspree endpoint here to receive public collection requests in your inbox.
-// Example format: https://formspree.io/f/xxxxxxxx
-const COLLECTION_FORM_ENDPOINT = '';
-const STORAGE_KEY = 'ravastra_site_content_v1';
-const DEFAULTS = {
- products:[
-  {name:'Rewoven carry tote',material:'Textile offcuts',desc:'A useful everyday carry bag concept made by giving surplus fabric a second life.',tag:'TEXTILE REIMAGINED',symbol:'〰'},
-  {name:'Upcycled home organiser',material:'Recovered plastic',desc:'A practical home and desk organiser concept made from carefully sorted plastic.',tag:'PLASTIC REIMAGINED',symbol:'◒'},
-  {name:'Handmade paper journal',material:'Waste paper',desc:'A fresh notebook concept made with recovered paper fibres.',tag:'PAPER REIMAGINED',symbol:'❧'},
-  {name:'Reclaimed decor pieces',material:'Recovered mixed materials',desc:'Small decorative objects designed around reuse, repair and material recovery.',tag:'REUSE REIMAGINED',symbol:'✳'}
- ],
- posts:[
-  {title:'Start with the material you have',desc:'A circular product idea often begins with a simple question: what is being discarded nearby, and what could it become?',date:'FIELD NOTE 01'},
-  {title:'Design for a longer life',desc:'Durability, repairability and thoughtful use matter just as much as the material a product begins with.',date:'FIELD NOTE 02'},
-  {title:'Small loops, meaningful change',desc:'Local collection, sorting and making can help keep useful resources circulating in the community.',date:'FIELD NOTE 03'}
- ], settings:{workerUrl:''}
-};
-let content = loadContent();
-function loadContent(){try{return {...DEFAULTS,...JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')};}catch{return structuredClone(DEFAULTS)}}
-function saveContent(){localStorage.setItem(STORAGE_KEY,JSON.stringify(content)); renderProducts();renderPosts();renderAdminLists();}
-function escapeHtml(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function renderProducts(){const el=document.getElementById('productGrid');el.innerHTML=content.products.map((p,i)=>`<article class="product-card"><div class="product-visual ${['','v2','v3'][i%3]}"><span class="shape">${escapeHtml(p.symbol||'✳')}</span></div><h3>${escapeHtml(p.name)}</h3><p>${escapeHtml(p.desc)}</p><div class="product-meta"><span>${escapeHtml(p.tag||'MADE WITH PURPOSE')}</span><span>0${i+1} / ${String(content.products.length).padStart(2,'0')}</span></div><a class="product-buy" href="#contact" data-product-enquiry="${escapeHtml(p.name)}">Enquire to buy <span>↗</span></a></article>`).join('');}
-function renderPosts(){document.getElementById('journalGrid').innerHTML=content.posts.map((p,i)=>`<article class="journal-card"><span class="journal-no">${escapeHtml(p.date||`FIELD NOTE ${i+1}`)}</span><h3>${escapeHtml(p.title)}</h3><p>${escapeHtml(p.desc)}</p></article>`).join('');}
-function renderAdminLists(){const pl=document.getElementById('adminProductList'),jl=document.getElementById('adminPostList');if(!pl)return;pl.innerHTML=content.products.map((p,i)=>`<div class="admin-row"><span><b>${escapeHtml(p.name)}</b><br><small>${escapeHtml(p.material)}</small></span><button data-delete-product="${i}">Remove</button></div>`).join('');jl.innerHTML=content.posts.map((p,i)=>`<div class="admin-row"><span>${escapeHtml(p.title)}</span><button data-delete-post="${i}">Remove</button></div>`).join('');}
-renderProducts();renderPosts();document.getElementById('year').textContent=new Date().getFullYear();
-const $=id=>document.getElementById(id);
-function openModal(id){$(id).classList.add('open');$(id).setAttribute('aria-hidden','false')}
-function closeModal(id){$(id).classList.remove('open');$(id).setAttribute('aria-hidden','true')}
-document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeModal(b.dataset.close)));
-document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModal(m.id)}));
-$('menuToggle').addEventListener('click',()=>$('mainNav').classList.toggle('open'));
-document.querySelectorAll('#mainNav a').forEach(a=>a.addEventListener('click',()=>$('mainNav').classList.remove('open')));
-$('openIdea').addEventListener('click',()=>openModal('ideaModal'));
-function localIdeas(material,category){const m=material.toLowerCase();let ideas=[];if(/textile|cloth|fabric|garment|cotton|denim/.test(m))ideas=[['Patchwork tote bags','Sort clean fabric by strength and colour; cut panels, stitch seams and add reinforced handles.'],['Reusable produce bags','Use lightweight breathable offcuts; hem edges and add a drawstring.'],['Cushion covers & soft furnishings','Combine larger panels with consistent backing; finish with durable seams.']];else if(/plastic|bottle|hdpe|pet|poly/.test(m))ideas=[['Planters & seedling pots','Sort by polymer, wash, shred and use a suitable moulding process with proper ventilation.'],['Recycled sheet organisers','Process compatible clean plastic into sheets, then cut and finish simple desk organisers.'],['Outdoor utility items','Explore durable non-food-contact products after testing material consistency and UV resistance.']];else if(/paper|cardboard|carton/.test(m))ideas=[['Handmade stationery','Pulp clean paper, form sheets on a screen, press and dry before trimming.'],['Protective paper packaging','Shred and mould paper fibre into cushioning inserts for local businesses.'],['Gift tags & notebooks','Layer, press and bind recovered paper into useful small-batch products.']];else if(/glass/.test(m))ideas=[['Decorative glassware','Sort by colour and condition; work with a qualified glass workshop for cutting and edge finishing.'],['Mosaic tiles','Cut and tumble suitable glass safely using specialist equipment and protective controls.'],['Lighting accents','Use intact reclaimed jars or bottles as decorative housings, with safe electrical fittings.']];else if(/wood|sawdust|pallet/.test(m))ideas=[['Small storage pieces','De-nail and grade reclaimed wood, then cut, sand and assemble simple organisers.'],['Composite boards','Explore bonded panels using clean wood fibre and an appropriate tested binder.'],['Planters & display stands','Reuse sound pallet timber after checking for chemical treatment and contamination.']];else ideas=[['Modular home organiser','Prototype a useful organiser using clean, sorted material and simple repeatable parts.'],['Reusable packaging','Design a returnable or recyclable packaging format for a nearby business.'],['Community-made utility products','Test a small-batch everyday item with local users before investing in machinery.']];if(category!=='Any useful product')ideas=ideas.map(x=>[category+': '+x[0],x[1]]);return ideas;}
-async function askAI(path,payload){if(!content.settings.workerUrl)return null;try{const r=await fetch(content.settings.workerUrl.replace(/\/$/,'')+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)throw new Error('AI service returned '+r.status);return await r.json()}catch(e){console.warn(e);return null}}
-$('generateIdeas').addEventListener('click',async()=>{const material=$('materialInput').value.trim(),category=$('categoryInput').value;if(!material){$('materialInput').focus();return}const out=$('ideaResults');out.innerHTML='<p>Thinking through material possibilities…</p>';const ai=await askAI('/api/ideas',{material,category});let ideas=ai?.ideas;if(!Array.isArray(ideas)||!ideas.length)ideas=localIdeas(material,category).map(([name,process])=>({name,process}));out.innerHTML='<h3>Ideas to explore</h3>'+ideas.map((x,i)=>`<div class="result-item"><b>${i+1}. ${escapeHtml(x.name)}</b>${escapeHtml(x.process||x.description||'Explore this concept with small prototypes and material tests.')}</div>`).join('')+'<p class="muted">Concepts only. Validate safety, local regulations, material quality and production costs before making or selling.</p>';});
-$('contactForm').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);const subject=encodeURIComponent('RaVastra website enquiry');const body=encodeURIComponent(`Name: ${f.get('name')}\nEmail: ${f.get('email')}\n\n${f.get('message')}`);$('contactStatus').textContent='Opening your email app…';location.href=`mailto:hello@ravastra.example?subject=${subject}&body=${body}`;});
 
-// Collection request form. Configure COLLECTION_FORM_ENDPOINT for direct inbox delivery.
-$('collectionForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget;const data=new FormData(form);const status=$('collectionStatus');const photo=$('itemPhoto').files[0];if(photo&&photo.size>5*1024*1024){status.textContent='Please choose an image smaller than 5 MB.';return;}status.textContent='Sending your collection request…';if(COLLECTION_FORM_ENDPOINT){try{const response=await fetch(COLLECTION_FORM_ENDPOINT,{method:'POST',body:data,headers:{Accept:'application/json'}});if(!response.ok)throw new Error('Form service error');status.textContent='Thank you! Your request has been sent. Our team will review it and contact you.';form.reset();return;}catch(err){console.warn(err);status.textContent='We could not send the form online. Opening your email app as a backup…';}}const lines=[`Name: ${data.get('name')}`,`Phone: ${data.get('phone')}`,`Email: ${data.get('email')||'Not provided'}`,`Location: ${data.get('location')}`,`Item type: ${data.get('itemType')}`,`Quantity: ${data.get('quantity')||'Not specified'}`,`Preferred contact: ${data.get('contactMethod')}`,`Details: ${data.get('details')||'None'}`,`Photo selected: ${photo?photo.name:'No'}`];const subject=encodeURIComponent('RaVastra collection request');const body=encodeURIComponent(lines.join('\n')+'\n\nPlease attach the selected item photo before sending, if applicable.');status.textContent='Your email app will open. Please press Send to submit the request; attach the item photo manually if selected.';location.href=`mailto:hello@ravastra.example?subject=${subject}&body=${body}`;});
-document.addEventListener('click',e=>{const link=e.target.closest('[data-product-enquiry]');if(link){const msg=$('contactForm').querySelector('[name=message]');if(msg)msg.value='I would like to enquire about: '+link.dataset.productEnquiry;}});
-// Admin dashboard: intentionally local-only starter. Do not treat this client-side passphrase as secure authentication.
-$('adminOpen').addEventListener('click',()=>{openModal('adminModal');$('adminLogin').hidden=false;$('adminPanel').hidden=true});
-$('adminLoginBtn').addEventListener('click',()=>{if(ADMIN_PASSPHRASE==='CHANGE-THIS-BEFORE-PUBLISHING'){$('loginError').textContent='Set ADMIN_PASSPHRASE in app.js before using the dashboard.';return}if($('adminPassword').value===ADMIN_PASSPHRASE){$('adminLogin').hidden=true;$('adminPanel').hidden=false;$('loginError').textContent='';$('workerUrl').value=content.settings.workerUrl||'';renderAdminLists()}else $('loginError').textContent='That passphrase did not match.'});
-document.querySelectorAll('.admin-tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.admin-tabs button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.admin-pane').forEach(p=>p.hidden=p.id!==b.dataset.tab)}));
-$('addProduct').addEventListener('click',()=>{const name=$('newProductName').value.trim(),material=$('newProductMaterial').value.trim(),desc=$('newProductDesc').value.trim();if(!name||!material||!desc)return alert('Please complete all product fields.');content.products.push({name,material,desc,tag:material.toUpperCase()+' REIMAGINED',symbol:'✳'});saveContent();$('newProductName').value=$('newProductMaterial').value=$('newProductDesc').value='';});
-$('addPost').addEventListener('click',()=>{const title=$('newPostTitle').value.trim(),desc=$('newPostDesc').value.trim();if(!title||!desc)return alert('Please add a title and summary.');content.posts.unshift({title,desc,date:'NEW FIELD NOTE'});saveContent();$('newPostTitle').value=$('newPostDesc').value='';});
-document.addEventListener('click',e=>{if(e.target.matches('[data-delete-product]')){content.products.splice(+e.target.dataset.deleteProduct,1);saveContent()}if(e.target.matches('[data-delete-post]')){content.posts.splice(+e.target.dataset.deletePost,1);saveContent()}});
-$('saveSettings').addEventListener('click',()=>{content.settings.workerUrl=$('workerUrl').value.trim();saveContent();alert('Worker URL saved in this browser.')});
-$('exportData').addEventListener('click',()=>{const blob=new Blob([JSON.stringify(content,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ravastra-content.json';a.click();URL.revokeObjectURL(a.href)});
-$('importData').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const d=JSON.parse(await file.text());if(!Array.isArray(d.products)||!Array.isArray(d.posts))throw new Error();content={...DEFAULTS,...d};saveContent();alert('Content imported.')}catch{alert('That JSON file is not a valid RaVastra export.')}e.target.value=''});
-$('adminLogout').addEventListener('click',()=>{closeModal('adminModal');$('adminPassword').value=''});
-// Chat assistant: local knowledge fallback; connected Worker provides AI responses.
-const chatOpen=()=>{$('chatPanel').classList.add('open');$('chatPanel').setAttribute('aria-hidden','false');$('chatInput').focus()};$('chatLaunch').addEventListener('click',chatOpen);$('chatClose').addEventListener('click',()=>{$('chatPanel').classList.remove('open');$('chatPanel').setAttribute('aria-hidden','true')});
-function localReply(q){const s=q.toLowerCase();if(/hello|hi|hey|namaste/.test(s))return 'Hello! Welcome to RaVastra. We explore ways to turn underused materials into useful products. What material or idea is on your mind?';if(/collect|pickup|pick up|give|donat|statue|idol|photo|photograph|album/.test(s))return 'You can use the Give Items section to request a collection for old photographs, albums, broken statues or other unwanted materials. Submit your phone number and area; our team will review the item and contact you. Collection depends on item suitability and service availability.';if(/product|make|idea|shop|buy/.test(s))return 'Visit the RaVastra Shop to explore recycled and upcycled product concepts. Use Enquire to buy on a product card and send us your interest. Our team will confirm availability and price.';if(/partner|collaborat|business|contact/.test(s))return 'We would be happy to hear about a material stream, making capability or collaboration. Use the contact form on this page to prepare an enquiry.';if(/recycl|material|waste/.test(s))return 'A good first step is to identify the material, check how clean and consistent it is, sort it by type, and test a small product prototype. Keep safety and local waste-handling rules in mind.';return 'Thanks for your question. I can help with recycled material ideas, product concepts and collaboration information. For a more specific answer, tell me which material you are working with.'}
-$('chatForm').addEventListener('submit',async e=>{e.preventDefault();const q=$('chatInput').value.trim();if(!q)return;const box=$('chatMessages');box.insertAdjacentHTML('beforeend',`<div class="user-message">${escapeHtml(q)}</div>`);$('chatInput').value='';const wait=document.createElement('div');wait.className='bot-message';wait.textContent='One moment…';box.appendChild(wait);box.scrollTop=box.scrollHeight;const res=await askAI('/api/chat',{message:q});wait.textContent=res?.reply||localReply(q);box.scrollTop=box.scrollHeight;});
+const products = [
+  {id:1,name:'Everyday Recrafted Tote',category:'Bags',price:499,tag:'BESTSELLER',sold:24,materials:'Recovered cotton fabric, reclaimed textile offcuts, reusable thread',description:'A roomy everyday carry-all designed to give selected textile leftovers a useful new life.',image:'https://images.unsplash.com/photo-1590879572153-7f5e5f7f7f4f?auto=format&fit=crop&w=900&q=85'},
+  {id:2,name:'Woven Utility Pouch',category:'Bags',price:299,tag:'MADE TO REUSE',sold:18,materials:'Upcycled fabric pieces, recycled zipper, cotton lining',description:'A compact pouch for small essentials, made with carefully selected recovered fabrics.',image:'https://images.unsplash.com/photo-1606760227091-3dd870d97f1d?auto=format&fit=crop&w=900&q=85'},
+  {id:3,name:'Second-Life Desk Organiser',category:'Home',price:399,tag:'THOUGHTFUL PICK',sold:12,materials:'Reclaimed cardboard, recovered paper, water-based adhesive',description:'A simple organiser to keep your workspace tidy while making use of recovered paper materials.',image:'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=900&q=85'},
+  {id:4,name:'Recrafted Planter Cover',category:'Home',price:349,tag:'EARTH FRIENDLY',sold:9,materials:'Recovered textile rope, fabric remnants',description:'A decorative cover that gives selected textile remnants a fresh place in your home.',image:'https://images.unsplash.com/photo-1485955900006-10f4d324d411?auto=format&fit=crop&w=900&q=85'},
+  {id:5,name:'Reusable Market Carry Bag',category:'Lifestyle',price:249,tag:'EVERYDAY ESSENTIAL',sold:31,materials:'Recovered cotton blend fabric, reinforced reclaimed stitching',description:'A foldable reusable bag for daily errands and market visits.',image:'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=900&q=85'},
+  {id:6,name:'Recycled Paper Journal',category:'Lifestyle',price:199,tag:'LOW-WASTE LIVING',sold:15,materials:'Recycled paper sheets, reclaimed paperboard cover, cotton thread binding',description:'A handy journal for notes, sketches and everyday ideas, using recycled paper materials.',image:'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=900&q=85'}
+];
+
+let cart = JSON.parse(localStorage.getItem('ravastraCart') || '[]');
+let activeProduct = null;
+
+const $ = (id) => document.getElementById(id);
+const money = (n) => '₹' + n.toLocaleString('en-IN');
+
+function saveCart() {
+  localStorage.setItem('ravastraCart', JSON.stringify(cart));
+  renderCart();
+}
+
+function toast(message) {
+  const el = $('toast');
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function renderProducts(filter = 'All') {
+  const list = filter === 'All'
+    ? products
+    : products.filter(p => p.category === filter);
+
+  $('productGrid').innerHTML = list.map(p => `
+    <article class="product-card" data-id="${p.id}">
+      <div class="product-image">
+        <img src="${p.image}" alt="${p.name}" loading="lazy">
+        <span class="product-tag">${p.tag}</span>
+      </div>
+      <div class="product-info">
+        <span class="product-category">${p.category}</span>
+        <h3 class="product-name">${p.name}</h3>
+        <div class="product-bottom">
+          <span class="price">${money(p.price)}</span>
+          <button class="add-button" data-add="${p.id}">ADD TO BAG +</button>
+        </div>
+      </div>
+    </article>
+  `).join('');
+}
+
+function openProduct(id) {
+  activeProduct = products.find(p => p.id === id);
+  if (!activeProduct) return;
+
+  $('productDetail').innerHTML = `
+    <div class="detail-layout">
+      <img src="${activeProduct.image}" alt="${activeProduct.name}">
+      <div>
+        <p class="eyebrow">${activeProduct.category.toUpperCase()} · ${activeProduct.tag}</p>
+        <h2>${activeProduct.name}</h2>
+        <div class="detail-price">${money(activeProduct.price)}</div>
+        <p>${activeProduct.description}</p>
+        <div class="detail-meta">
+          <b>Materials used</b><br>
+          ${activeProduct.materials}<br>
+          <b>Sample sold count:</b> ${activeProduct.sold}
+          <small>(demo figure, not actual sales)</small>
+        </div>
+        <div class="quantity-control">
+          <span>Quantity</span>
+          <button id="detailMinus">−</button>
+          <b id="detailQty">1</b>
+          <button id="detailPlus">+</button>
+        </div>
+        <button class="button button-dark" id="detailAdd">Add to bag</button>
+      </div>
+    </div>
+  `;
+
+  $('productModal').classList.add('open');
+  $('productModal').setAttribute('aria-hidden', 'false');
+
+  let qty = 1;
+
+  $('detailMinus').onclick = () => {
+    qty = Math.max(1, qty - 1);
+    $('detailQty').textContent = qty;
+  };
+
+  $('detailPlus').onclick = () => {
+    qty = Math.min(20, qty + 1);
+    $('detailQty').textContent = qty;
+  };
+
+  $('detailAdd').onclick = () => {
+    addToCart(activeProduct.id, qty);
+    closeModal('productModal');
+  };
+}
+
+function addToCart(id, qty = 1) {
+  const found = cart.find(x => x.id === id);
+
+  if (found) {
+    found.qty = Math.min(20, found.qty + qty);
+  } else {
+    cart.push({ id, qty });
+  }
+
+  saveCart();
+  toast('Added to your bag');
+}
+
+function renderCart() {
+  const count = cart.reduce((s, x) => s + x.qty, 0);
+
+  $('cartCount').textContent = count;
+  $('drawerCount').textContent = `(${count})`;
+
+  $('cartSubtotal').textContent = money(
+    cart.reduce((s, x) => {
+      const product = products.find(p => p.id === x.id);
+      return s + (product ? product.price * x.qty : 0);
+    }, 0)
+  );
+
+  if (!cart.length) {
+    $('cartItems').innerHTML = `
+      <div class="empty-cart">
+        <p>Your bag is waiting for something thoughtful.</p>
+        <a class="text-link" href="#shop" id="emptyShop">Explore products ↗</a>
+      </div>
+    `;
+    return;
+  }
+
+  $('cartItems').innerHTML = cart.map(item => {
+    const p = products.find(x => x.id === item.id);
+    if (!p) return '';
+
+    return `
+      <div class="cart-line">
+        <img src="${p.image}" alt="${p.name}">
+        <div>
+          <h3>${p.name}</h3>
+          <small>${money(p.price)} each</small>
+          <div class="qty-row">
+            <button class="qty-button" data-change="${p.id}" data-delta="-1">−</button>
+            <b>${item.qty}</b>
+            <button class="qty-button" data-change="${p.id}" data-delta="1">+</button>
+            <button class="remove-button" data-remove="${p.id}">Remove</button>
+          </div>
+        </div>
+        <span class="line-price">${money(p.price * item.qty)}</span>
+      </div>
+    `;
+  }).join('');
+}
+
+function openCart() {
+  $('cartDrawer').classList.add('open');
+  $('cartDrawer').setAttribute('aria-hidden', 'false');
+}
+
+function closeModal(id) {
+  $(id).classList.remove('open');
+  $(id).setAttribute('aria-hidden', 'true');
+}
+
+document.addEventListener('click', e => {
+  const card = e.target.closest('.product-card');
+
+  if (card && !e.target.closest('[data-add]')) {
+    openProduct(Number(card.dataset.id));
+  }
+
+  const add = e.target.closest('[data-add]');
+  if (add) {
+    e.stopPropagation();
+    addToCart(Number(add.dataset.add));
+  }
+
+  const change = e.target.closest('[data-change]');
+  if (change) {
+    const item = cart.find(x => x.id === Number(change.dataset.change));
+
+    if (item) {
+      item.qty += Number(change.dataset.delta);
+
+      if (item.qty <= 0) {
+        cart = cart.filter(x => x !== item);
+      }
+
+      saveCart();
+    }
+  }
+
+  const remove = e.target.closest('[data-remove]');
+  if (remove) {
+    cart = cart.filter(x => x.id !== Number(remove.dataset.remove));
+    saveCart();
+  }
+
+  const close = e.target.closest('[data-close]');
+  if (close) closeModal(close.dataset.close);
+
+  if (e.target.classList.contains('modal-backdrop')) {
+    closeModal('productModal');
+  }
+
+  if (e.target.classList.contains('drawer-backdrop')) {
+    closeModal('cartDrawer');
+  }
+});
+
+document.querySelectorAll('.filter').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter').forEach(x => x.classList.remove('active'));
+    btn.classList.add('active');
+    renderProducts(btn.dataset.filter);
+  });
+});
+
+$('cartOpen').addEventListener('click', openCart);
+
+$('menuToggle').addEventListener('click', () => {
+  $('mainNav')?.classList.toggle('show');
+});
+
+$('checkoutButton').addEventListener('click', () => {
+  toast('Checkout is not connected yet. No payment has been taken.');
+});
+
+$('collectionForm').addEventListener('submit', e => {
+  e.preventDefault();
+
+  $('collectionMessage').textContent =
+    'Demo only: request has not been sent or saved. Connect a secure backend to receive real collection requests.';
+
+  toast('Demo form — request not submitted');
+});
+
+$('year').textContent = new Date().getFullYear();
+
+renderProducts();
+renderCart();
